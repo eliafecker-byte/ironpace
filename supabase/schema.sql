@@ -13,11 +13,12 @@ create table if not exists public.settings (
   updated_at  timestamptz not null default now()
 );
 
--- Trainingstage (Push, Pull, Beine …)
+-- Trainingstage im Wochenplan (Montag = 1 … Sonntag = 7)
 create table if not exists public.plan_days (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name       text not null check (char_length(name) between 1 and 60),
+  weekday    smallint check (weekday between 1 and 7),
   position   int  not null default 0,
   created_at timestamptz not null default now()
 );
@@ -28,7 +29,9 @@ create table if not exists public.plan_exercises (
   user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   day_id       uuid not null references public.plan_days (id) on delete cascade,
   name         text not null check (char_length(name) between 1 and 80),
-  sets         int  not null default 3  check (sets between 1 and 20),
+  machine      text check (machine is null or char_length(machine) <= 80),
+  setting      text check (setting is null or char_length(setting) <= 120),
+  sets        int  not null default 3  check (sets between 1 and 20),
   reps         int  not null default 10 check (reps between 1 and 100),
   weight       numeric(6,2) not null default 0 check (weight between 0 and 1000),
   rest_seconds int  not null default 90 check (rest_seconds between 0 and 900),
@@ -74,8 +77,14 @@ create table if not exists public.runs (
   created_at       timestamptz not null default now()
 );
 
+-- Nachträglich hinzugekommene Spalten (für ältere Installationen)
+alter table public.plan_days      add column if not exists weekday smallint check (weekday between 1 and 7);
+alter table public.plan_exercises add column if not exists machine text check (machine is null or char_length(machine) <= 80);
+alter table public.plan_exercises add column if not exists setting text check (setting is null or char_length(setting) <= 120);
+
 -- ---------------------------------------------------------------- Indizes
 create index if not exists plan_days_user_idx       on public.plan_days (user_id, position);
+create unique index if not exists plan_days_user_weekday_uidx on public.plan_days (user_id, weekday) where weekday is not null;
 create index if not exists plan_exercises_day_idx   on public.plan_exercises (day_id, position);
 create index if not exists plan_exercises_user_idx  on public.plan_exercises (user_id);
 create index if not exists workouts_user_idx        on public.workouts (user_id, started_at desc);

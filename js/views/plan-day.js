@@ -1,5 +1,6 @@
 import {
   getDay, renameDay, deleteDay, addExercise, updateExercise, deleteExercise, saveOrder, EXERCISE_SUGGESTIONS,
+  MACHINE_SUGGESTIONS, listDays, moveDayToWeekday, WEEKDAYS, weekdayName,
 } from '../data.js';
 import { topbar, icon, esc, sheet, confirmSheet, toast, errorMessage, parseNum, fmtNum } from '../ui.js';
 import { dayNameSheet } from './plan.js';
@@ -8,7 +9,7 @@ import { startWorkout } from './training.js';
 const restLabel = (s) => (s === 0 ? 'Keine Pause' : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`);
 
 function exerciseSheet(ex = null) {
-  const v = ex || { name: '', sets: 3, reps: 10, weight: 0, rest_seconds: 90 };
+  const v = ex || { name: '', machine: '', setting: '', sets: 3, reps: 10, weight: 0, rest_seconds: 90 };
   return sheet({
     title: ex ? 'Übung bearbeiten' : 'Neue Übung',
     html: `
@@ -17,6 +18,15 @@ function exerciseSheet(ex = null) {
           <input class="input" name="name" list="ex-suggest" maxlength="80" required ${ex ? '' : 'autofocus'}
             value="${esc(v.name)}" placeholder="z. B. Bankdrücken" autocomplete="off">
           <datalist id="ex-suggest">${EXERCISE_SUGGESTIONS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        </label>
+        <label class="field"><span>Gerät / Maschine (optional)</span>
+          <input class="input" name="machine" list="machine-suggest" maxlength="80" value="${esc(v.machine || '')}"
+            placeholder="z. B. Latzug-Maschine, Kabelzug 2" autocomplete="off">
+          <datalist id="machine-suggest">${MACHINE_SUGGESTIONS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        </label>
+        <label class="field"><span>Einstellung (optional)</span>
+          <input class="input" name="setting" maxlength="120" value="${esc(v.setting || '')}"
+            placeholder="z. B. Sitz 4, Polster 2, Griff eng" autocomplete="off">
         </label>
         <div class="field-row">
           <label class="field"><span>Sätze</span>
@@ -47,6 +57,8 @@ function exerciseSheet(ex = null) {
         e.preventDefault();
         const data = {
           name: f.elements.name.value.trim(),
+          machine: f.elements.machine.value.trim() || null,
+          setting: f.elements.setting.value.trim() || null,
           sets: Math.round(parseNum(f.elements.sets.value)),
           reps: Math.round(parseNum(f.elements.reps.value)),
           weight: parseNum(f.elements.weight.value || '0'),
@@ -65,13 +77,43 @@ function exerciseSheet(ex = null) {
   });
 }
 
+// Wochentag wählen; belegte Tage werden getauscht
+function weekdaySheet(day, all) {
+  return sheet({
+    title: 'Wochentag wählen',
+    html: `
+      <p class="form-note">An welchem Tag trainierst du „${esc(day.name)}“? Ist der Tag schon belegt, werden die beiden Trainings getauscht.</p>
+      <div class="stack">
+        ${WEEKDAYS.map((name, i) => {
+          const wd = i + 1;
+          const other = all.find(d => d.weekday === wd && d.id !== day.id);
+          const current = day.weekday === wd;
+          return `<button class="card card--tap week-row ${current ? 'week-row--today' : ''}" data-pick="${wd}" ${current ? 'aria-current="true"' : ''}>
+            <span class="week-row__day">${name.slice(0, 2)}</span>
+            <span class="grow">
+              <span class="list-item__title">${name}</span>
+              <span class="list-item__meta" style="display:block">${current ? 'aktuell' : other ? `belegt mit ${esc(other.name)} – wird getauscht` : 'frei (Ruhetag)'}</span>
+            </span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="sheet__actions mt"><button class="btn btn--block btn--ghost" data-close>Abbrechen</button></div>`,
+    onMount(el, close) {
+      el.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => close(Number(b.dataset.pick))));
+    },
+  });
+}
+
+// Gerät + Einstellung in einer Zeile, z. B. "Latzug-Maschine · Sitz 4"
+export const machineLine = (e) => [e.machine, e.setting].filter(Boolean).join(' · ');
+
 export const exerciseMeta = (e) =>
   `${e.sets} × ${e.reps}${+e.weight ? ` · ${fmtNum(e.weight, 2)} kg` : ' · Körpergewicht'}${+e.rest_seconds ? ` · Pause ${restLabel(+e.rest_seconds)}` : ''}`;
 
 export async function render(el, [dayId], { navigate }) {
   const day = await getDay(dayId);
   if (!day) {
-    el.innerHTML = topbar({ title: 'Nicht gefunden', back: '#/plan' }) + '<div class="empty">Dieser Trainingstag existiert nicht mehr.</div>';
+    el.innerHTML = topbar({ title: 'Nicht gefunden', back: '#/plan' }) + '<div class="empty">Dieses Training existiert nicht mehr.</div>';
     return;
   }
   const list = day.exercises;
@@ -80,7 +122,7 @@ export async function render(el, [dayId], { navigate }) {
     el.innerHTML = `
       ${topbar({
         title: day.name, back: '#/plan',
-        sub: `${list.length} Übung${list.length === 1 ? '' : 'en'}`,
+        sub: `${day.weekday ? weekdayName(day.weekday) : 'Ohne Wochentag'} · ${list.length} Übung${list.length === 1 ? '' : 'en'}`,
         actions: `<button class="icon-btn" data-rename aria-label="Umbenennen">${icon('edit')}</button>`,
       })}
       ${list.length ? `<div class="stack">${list.map((e, i) => `
@@ -88,6 +130,7 @@ export async function render(el, [dayId], { navigate }) {
           <span class="ex-item__num">${i + 1}</span>
           <button class="ex-item__body" data-edit="${e.id}" style="background:none;border:0;text-align:left;padding:4px 0">
             <div class="ex-item__name">${esc(e.name)}</div>
+            ${machineLine(e) ? `<div class="ex-item__machine">${icon('weight')}<span>${esc(machineLine(e))}</span></div>` : ''}
             <div class="ex-item__meta">${exerciseMeta(e)}</div>
           </button>
           <div class="ex-item__order">
@@ -100,7 +143,8 @@ export async function render(el, [dayId], { navigate }) {
 
       <button class="btn btn--block btn--ghost mt" data-add>${icon('plus')} Übung hinzufügen</button>
       ${list.length ? `<button class="btn btn--block btn--lg mt-s" data-start>${icon('play')} Training starten</button>` : ''}
-      <button class="btn btn--block btn--text mt" data-delete-day>${icon('trash')} Trainingstag löschen</button>`;
+      <button class="btn btn--block btn--ghost mt" data-weekday>${icon('calendar')} Wochentag ändern</button>
+      <button class="btn btn--block btn--text mt-s" data-delete-day>${icon('trash')} Training entfernen${day.weekday ? ' (wird Ruhetag)' : ''}</button>`;
   };
   draw();
 
@@ -141,18 +185,27 @@ export async function render(el, [dayId], { navigate }) {
         (el.querySelector(`[data-i="${j}"][data-move="${dir}"]:not(:disabled)`) || el.querySelector(`[data-i="${j}"][data-move]:not(:disabled)`))?.focus();
         await saveOrder('plan_exercises', list);
       } else if (t.hasAttribute('data-rename')) {
-        const name = await dayNameSheet({ title: 'Trainingstag umbenennen', value: day.name, ok: 'Speichern' });
+        const name = await dayNameSheet({ title: 'Training umbenennen', value: day.name, ok: 'Speichern' });
         if (!name || name === day.name) return;
         await renameDay(day.id, name);
         day.name = name;
         draw();
+      } else if (t.hasAttribute('data-weekday')) {
+        const all = await listDays();
+        const wd = await weekdaySheet(day, all);
+        if (!wd || wd === day.weekday) return;
+        const other = all.find(d => d.weekday === wd && d.id !== day.id);
+        await moveDayToWeekday(day.id, wd);
+        day.weekday = wd;
+        draw();
+        toast(other ? `Getauscht: ${day.name} ↔ ${other.name}` : `${day.name} ist jetzt am ${weekdayName(wd)}`);
       } else if (t.hasAttribute('data-delete-day')) {
         if (!await confirmSheet({
           title: `„${day.name}“ löschen?`, ok: 'Löschen', danger: true,
-          text: 'Der Tag und seine Übungen werden aus dem Plan entfernt. Bereits absolvierte Trainings bleiben in deinem Verlauf.',
+          text: `Das Training und seine Übungen werden aus dem Plan entfernt${day.weekday ? ` – der ${weekdayName(day.weekday)} wird zum Ruhetag` : ''}. Bereits absolvierte Trainings bleiben in deinem Verlauf.`,
         })) return;
         await deleteDay(day.id);
-        toast('Trainingstag gelöscht');
+        toast('Training entfernt');
         navigate('/plan');
       } else if (t.hasAttribute('data-start')) {
         await startWorkout(day.id, navigate);

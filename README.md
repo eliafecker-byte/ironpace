@@ -126,6 +126,16 @@ GitHub Pages aktualisiert sich nach etwa einer Minute.
 
 ## 4. Gut zu wissen
 
+- **Wochenplan:** Unter **Plan** legst du für jeden Wochentag fest, was du trainierst
+  (z. B. Mo Push, Di Pull, Mi Ruhetag). Unter **Training** erscheint jeweils das Training
+  von heute. Ist ein Tag schon belegt, tauscht „Wochentag ändern“ die beiden Trainings.
+  Gleiche Übungen an mehreren Tagen? Beim Anlegen „Übungen übernehmen von …“ wählen.
+- **Gerät und Einstellung:** Pro Übung kannst du Maschine und Einstellung (z. B. „Sitz 4“)
+  eintragen. Im Training stehen Gerät, Einstellung und Gewicht oben auf jeder Übung.
+  Hebst du mehr oder weniger als geplant, bietet „Training abschliessen“ an, die neuen
+  Gewichte in den Plan zu übernehmen.
+- **Bestehendes Projekt aktualisieren:** Wer IronPace schon vor dem Wochenplan eingerichtet
+  hat, führt einmal [`supabase/wochenplan.sql`](supabase/wochenplan.sql) im SQL Editor aus.
 - **Gratis-Plan Supabase:** Projekte werden nach **7 Tagen ohne Aktivität pausiert**.
   Im Dashboard mit **Restore** wieder aufwecken – die Daten bleiben erhalten.
 - **Pausen-Timer:** Ton und Vibration funktionieren, solange die App offen ist.
@@ -158,6 +168,7 @@ IronPace/
 │  ├─ three-scenes.js    3D-Hantel und 3D-Laufschuh
 │  └─ views/             Seiten: auth, home, plan, plan-day, training, live, summary, runs, progress
 ├─ supabase/schema.sql   Tabellen + Row Level Security
+├─ supabase/wochenplan.sql  Update für ältere Installationen
 ├─ icons/icon.svg        App-Icon
 ├─ manifest.webmanifest  „Zum Home-Bildschirm“
 └─ dev_server.py         Lokaler Testserver (nicht für GitHub Pages nötig)

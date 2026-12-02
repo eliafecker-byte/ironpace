@@ -1,5 +1,5 @@
 import { auth, db, DEMO } from '../db.js';
-import { listWorkouts, listRuns, activityByDay, weekStreak, sessionsThisWeek, pace } from '../data.js';
+import { listWorkouts, listRuns, listDays, activityByDay, weekStreak, sessionsThisWeek, pace, todayWeekday } from '../data.js';
 import { getActive } from '../session.js';
 import {
   topbar, icon, esc, sheet, confirmSheet, toast, errorMessage, fmtNum, fmtDuration, fmtDurationWords, fmtPace,
@@ -36,7 +36,8 @@ function goalSheet(current) {
 }
 
 export async function render(el, _p, { navigate }) {
-  const [workouts, runs, settings] = await Promise.all([listWorkouts(), listRuns(), db.getSettings()]);
+  const [workouts, runs, settings, days] = await Promise.all([listWorkouts(), listRuns(), db.getSettings(), listDays()]);
+  const todayPlan = days.find(d => d.weekday === todayWeekday());
   let goal = settings.weekly_goal || 3;
   const byDay = activityByDay(workouts, runs);
   const streak = weekStreak(workouts, runs);
@@ -151,7 +152,8 @@ export async function render(el, _p, { navigate }) {
       <div class="grid-2 mt">
         ${active
           ? `<a class="btn btn--block" href="#/training/live">${icon('play')} Weiter</a>`
-          : `<a class="btn btn--block" href="#/training">${icon('dumbbell')} Training</a>`}
+          : `<a class="btn btn--block" href="#/training" style="min-width:0">${icon('dumbbell')}
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${todayPlan ? `Heute: ${esc(todayPlan.name)}` : 'Training'}</span></a>`}
         <a class="btn btn--block btn--run" href="#/joggen">${icon('run')} Lauf</a>
       </div>
 

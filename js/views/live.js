@@ -1,4 +1,4 @@
-import { saveWorkout } from '../data.js';
+import { saveWorkout, applyPlanWeights } from '../data.js';
 import { getActive, saveActive, clearActive, startRest, stopRest } from '../session.js';
 import {
   topbar, icon, esc, toast, errorMessage, confirmSheet, parseNum, fmtNum, fmtDuration, fmtDate, reducedMotion,
@@ -22,8 +22,34 @@ export async function render(el, _p, { navigate }) {
 
   // ---------------------------------------------------------------- HTML
   const targetText = (ex) =>
-    `Ziel: ${ex.target.sets} × ${ex.target.reps}${ex.target.weight ? ` · ${fmtNum(ex.target.weight, 2)} kg` : ''}` +
-    (ex.rest ? ` · Pause ${fmtDuration(ex.rest)}` : '');
+    `Ziel: ${ex.target.sets} × ${ex.target.reps}` + (ex.rest ? ` · Pause ${fmtDuration(ex.rest)}` : '');
+
+  // Gerät, Einstellung und Gewicht laut Plan – gut sichtbar
+  const machineBox = (ex) => `
+    <div class="machine-box ${ex.machine || ex.setting ? '' : 'machine-box--solo'}">
+      ${ex.machine || ex.setting ? `
+        <div class="machine-box__info">
+          ${icon('weight')}
+          <div>
+            <span class="machine-box__label">Gerät</span>
+            <strong>${esc(ex.machine || 'Ohne Gerät')}</strong>
+            ${ex.setting ? `<span class="machine-box__setting">${esc(ex.setting)}</span>` : ''}
+          </div>
+        </div>` : ''}
+      <div class="machine-box__weight">
+        <span class="machine-box__label">Gewicht</span>
+        <strong ${ex.target.weight ? '' : 'style="font-size:1.1rem"'}>${ex.target.weight ? `${fmtNum(ex.target.weight, 2)}<small>kg</small>` : 'Körpergewicht'}</strong>
+      </div>
+    </div>`;
+
+  // Übungen, deren Gewicht heute vom Plan abweicht (schwerster abgehakter Satz)
+  const planChanges = () => st.exercises.flatMap(ex => {
+    const done = ex.sets.filter(s => s.done);
+    if (!ex.planId || !done.length) return [];
+    const w = Math.round(bestOf(done) * 100) / 100;
+    return w !== ex.target.weight ? [{ id: ex.planId, name: ex.name, from: ex.target.weight, weight: w }] : [];
+  });
+  if (st.updatePlan === undefined) st.updatePlan = true;
 
   const chip = (ex) => {
     const last = bestOf(ex.last?.sets);
@@ -63,6 +89,7 @@ export async function render(el, _p, { navigate }) {
     <div class="slide__card">
       <div class="slide__count">Übung ${i + 1} / ${n}</div>
       <h2 class="slide__name">${esc(ex.name)}</h2>
+      ${machineBox(ex)}
       <div class="slide__target">${targetText(ex)}</div>
       ${lastBox(ex)}
       <div class="sets-head"><span class="center">Satz</span><span class="center">kg</span><span class="center">Wdh.</span><span></span></div>
@@ -91,6 +118,17 @@ export async function render(el, _p, { navigate }) {
           <div class="stat"><div class="stat__label">Volumen</div><div class="stat__value">${fmtNum(vol, 0)}<small>kg</small></div></div>
           <div class="stat"><div class="stat__label">Dauer</div><div class="stat__value" data-elapsed-2>–</div></div>
         </div>
+        ${(() => {
+          const ch = planChanges();
+          return ch.length ? `
+            <label class="plan-update mt">
+              <input type="checkbox" data-update-plan ${st.updatePlan ? 'checked' : ''}>
+              <span>
+                <strong>Neue Gewichte in den Plan übernehmen</strong>
+                ${ch.map(c => `<span class="muted">${esc(c.name)}: ${fmtNum(c.from, 2)} → ${fmtNum(c.weight, 2)} kg</span>`).join('')}
+              </span>
+            </label>` : '';
+        })()}
         <button class="btn btn--block btn--lg mt" data-finish>${icon('check')} Speichern & beenden</button>
         <button class="btn btn--block btn--text mt-s" data-discard>${icon('trash')} Training verwerfen</button>
       </div>
@@ -175,6 +213,9 @@ export async function render(el, _p, { navigate }) {
     save();
     if (s.done) slideEl(row.dataset.ex).querySelector('[data-chip]').innerHTML = chip(ex);
   });
+  el.addEventListener('change', (e) => {
+    if (e.target.matches('[data-update-plan]')) { st.updatePlan = e.target.checked; save(); }
+  });
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('.set-row input')) {
       e.preventDefault();
@@ -231,6 +272,11 @@ export async function render(el, _p, { navigate }) {
       b.disabled = true; b.textContent = 'Speichern …';
       try {
         const workout = await saveWorkout(st);
+        const changes = st.updatePlan ? planChanges() : [];
+        if (changes.length) {
+          try { await applyPlanWeights(changes); }
+          catch { toast('Training gespeichert, aber der Plan konnte nicht angepasst werden.', 'error'); }
+        }
         clearActive();
         updateLiveDot();
         navigate(`/training/summary/${workout.id}`);

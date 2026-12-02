@@ -3,14 +3,31 @@ import { db } from './db.js';
 import { weekKey, dateKey } from './ui.js';
 
 // ================================================================ Plan
-export async function listDays() {
+// Wochenplan: jeder Trainingstag hat einen Wochentag (1 = Montag … 7 = Sonntag).
+// Tage ohne Wochentag stammen aus der Zeit vor dem Wochenplan.
+export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+export const weekdayName = (wd) => WEEKDAYS[wd - 1] || '';
+export const todayWeekday = (d = new Date()) => ((d.getDay() + 6) % 7) + 1;
+
+const byWeekday = (a, b) => (a.weekday ?? 99) - (b.weekday ?? 99) || a.position - b.position;
+
+// withExercises: auch die Übungen mitliefern (für Vorschau mit Geräten/Gewichten)
+export async function listDays({ withExercises = false } = {}) {
   const [days, exercises] = await Promise.all([
     db.select('plan_days', { order: ['position', 'asc'] }),
-    db.select('plan_exercises', { columns: 'id,day_id', order: ['position', 'asc'] }),
+    db.select('plan_exercises', {
+      columns: withExercises ? '*' : 'id,day_id', order: ['position', 'asc'],
+    }),
   ]);
-  const count = {};
-  exercises.forEach(e => { count[e.day_id] = (count[e.day_id] || 0) + 1; });
-  return days.map(d => ({ ...d, exerciseCount: count[d.id] || 0 }));
+  const byDay = {};
+  exercises.forEach(e => { (byDay[e.day_id] ||= []).push(e); });
+  return days
+    .map(d => ({
+      ...d,
+      exerciseCount: byDay[d.id]?.length || 0,
+      ...(withExercises ? { exercises: byDay[d.id] || [] } : {}),
+    }))
+    .sort(byWeekday);
 }
 
 export async function getDay(id) {
@@ -20,15 +37,42 @@ export async function getDay(id) {
   return { ...day, exercises };
 }
 
-export async function createDay(name) {
+// Neuer Trainingstag für einen Wochentag; optional Übungen eines anderen Tags kopieren
+export async function createDay(name, weekday = null, copyFromId = null) {
   const days = await db.select('plan_days', { columns: 'id,position' });
   const position = days.reduce((m, d) => Math.max(m, d.position + 1), 0);
-  const [row] = await db.insert('plan_days', { name, position });
+  const [row] = await db.insert('plan_days', { name, weekday, position });
+  if (copyFromId) {
+    const src = await db.select('plan_exercises', { eq: { day_id: copyFromId }, order: ['position', 'asc'] });
+    if (src.length) {
+      await db.insert('plan_exercises', src.map((e, i) => ({
+        day_id: row.id, position: i, name: e.name, machine: e.machine ?? null, setting: e.setting ?? null,
+        sets: e.sets, reps: e.reps, weight: e.weight, rest_seconds: e.rest_seconds,
+      })));
+    }
+  }
   return row;
 }
 
 export const renameDay = (id, name) => db.update('plan_days', id, { name });
 export const deleteDay = (id) => db.remove('plan_days', id);
+
+// Tag auf einen anderen Wochentag legen. Ist der Zieltag belegt, werden die
+// beiden Tage getauscht (in drei Schritten, damit die Eindeutigkeit hält).
+export async function moveDayToWeekday(id, weekday) {
+  const days = await db.select('plan_days', { columns: 'id,weekday' });
+  const me = days.find(d => d.id === id);
+  if (!me || me.weekday === weekday) return;
+  const other = days.find(d => d.weekday === weekday && d.id !== id);
+  if (other) await db.update('plan_days', other.id, { weekday: null });
+  await db.update('plan_days', id, { weekday });
+  if (other) await db.update('plan_days', other.id, { weekday: me.weekday ?? null });
+}
+
+// Nach dem Training: neue Gewichte in den Plan übernehmen
+export async function applyPlanWeights(changes) {
+  await Promise.all(changes.map(c => db.update('plan_exercises', c.id, { weight: c.weight })));
+}
 
 export async function addExercise(dayId, ex, position) {
   const [row] = await db.insert('plan_exercises', { day_id: dayId, position, ...ex });
@@ -178,6 +222,12 @@ export function sessionsThisWeek(workouts, runs) {
   return workouts.filter(w => weekKey(w.started_at) === wk).length
     + runs.filter(r => weekKey(runDate(r)) === wk).length;
 }
+
+export const MACHINE_SUGGESTIONS = [
+  'Langhantel', 'Kurzhanteln', 'Kabelzug', 'Multipresse (Smith)', 'Latzug-Maschine', 'Rudermaschine',
+  'Brustpresse', 'Schulterpresse', 'Butterfly-Maschine', 'Beinpresse', 'Beinstrecker-Maschine',
+  'Beinbeuger-Maschine', 'Hackenschmidt', 'Wadenmaschine', 'Klimmzugstange', 'Dip-Station', 'Bank',
+];
 
 export const EXERCISE_SUGGESTIONS = [
   'Bankdrücken', 'Schrägbankdrücken', 'Kurzhantel-Bankdrücken', 'Schulterdrücken', 'Seitheben',

@@ -269,6 +269,38 @@ textarea.input { padding: 14px 16px; min-height: 90px; resize: vertical; }
 .list-item__meta { color: var(--muted); font-size: .85rem; margin-top: 2px; }
 .chev { width: 20px; height: 20px; color: var(--muted); flex: none; }
 
+/* ---------- Wochenplan ---------- */
+.week-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%;
+  text-align: left; color: inherit; font: inherit;
+}
+.week-row__day {
+  width: 44px; height: 44px; border-radius: 14px; flex: none; display: grid; place-content: center; text-align: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 900; font-size: .95rem; line-height: 1.05;
+}
+.week-row__day small { display: block; font-size: .55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.week-row--rest { background: transparent; border-style: dashed; }
+.week-row--rest .week-row__day { background: var(--surface-2); color: var(--muted); }
+.week-row--rest .list-item__title { color: var(--muted); font-weight: 700; }
+.week-row--today { border-color: var(--accent); }
+.week-row--today.week-row--rest .week-row__day { color: var(--text); }
+.week-row__add { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; color: var(--muted); flex: none; }
+.week-row__add svg { width: 18px; height: 18px; }
+.list-item .week-row__day { font-size: .9rem; }
+
+.today-card { border-color: var(--accent); }
+.today-card__name { font-size: 1.5rem; font-weight: 900; margin-top: 2px; }
+.preview-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.preview-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.preview-list li strong { display: block; font-size: .95rem; }
+.preview-list li .muted { display: block; font-size: .8rem; margin-top: 1px; }
+.preview-list__w { text-align: right; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.preview-list__w small { display: block; color: var(--muted); font-weight: 600; font-size: .75rem; }
+
+.ex-item__machine { display: flex; align-items: center; gap: 5px; color: var(--accent); font-size: .82rem; font-weight: 700; margin-top: 2px; min-width: 0; }
+.ex-item__machine svg { width: 14px; height: 14px; flex: none; }
+.ex-item__machine span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .ex-item { display: flex; align-items: center; gap: 8px; padding: 12px 10px 12px 14px; }
 .ex-item__num { width: 28px; height: 28px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; font-weight: 800; font-size: .85rem; flex: none; }
 .ex-item__body { flex: 1; min-width: 0; cursor: pointer; }
@@ -297,6 +329,26 @@ textarea.input { padding: 14px 16px; min-height: 90px; resize: vertical; }
 .slide__count { font-size: .78rem; font-weight: 800; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
 .slide__name { font-size: 1.6rem; font-weight: 900; line-height: 1.1; margin: 6px 0 8px; word-break: break-word; }
 .slide__target { color: var(--muted); font-size: .9rem; }
+.machine-box {
+  display: grid; grid-template-columns: 1fr auto; gap: 10px; margin: 4px 0 10px;
+  background: var(--accent-soft); border-radius: var(--radius-sm); padding: 12px;
+}
+.machine-box--solo { grid-template-columns: 1fr; }
+.machine-box__info { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.machine-box__info > svg { width: 22px; height: 22px; color: var(--accent); flex: none; margin-top: 2px; }
+.machine-box__info strong { display: block; font-size: 1.05rem; font-weight: 850; word-break: break-word; }
+.machine-box__label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.machine-box__setting { display: block; font-size: .85rem; color: var(--text); opacity: .85; margin-top: 2px; }
+.machine-box__weight { text-align: right; padding-left: 12px; border-left: 1px solid rgba(200, 255, 46, .25); }
+.machine-box--solo .machine-box__weight { text-align: left; border: 0; padding: 0; }
+.machine-box__weight strong { display: block; font-size: 1.6rem; font-weight: 900; color: var(--accent); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.machine-box__weight small { font-size: .85rem; margin-left: 2px; }
+.plan-update {
+  display: flex; gap: 12px; align-items: flex-start; text-align: left; cursor: pointer;
+  background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px;
+}
+.plan-update input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 1px 0 0; }
+.plan-update span span { display: block; font-size: .85rem; margin-top: 3px; }
 .last-box { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; margin: 14px 0; font-size: .88rem; display: flex; gap: 10px; align-items: center; }
 .last-box strong { color: var(--text); }
 .last-box > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
