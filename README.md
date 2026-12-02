@@ -1,5 +1,7 @@
 # IronPace – Trainings-Tracker für Krafttraining & Joggen
 
+**Live:** <https://eliafecker-byte.github.io/ironpace/>
+
 Mobile-first Web-App (HTML, CSS, JavaScript – kein Build-Schritt nötig).
 Login und Datenbank über **Supabase**, Hosting über **GitHub Pages**.
 
